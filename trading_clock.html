@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Clock</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  .root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #252525;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.18);
+    --text: #f0f0f0;
+    --text2: #888;
+    --text3: #444;
+    --pill-bg: #1a1a1a;
+    --sub-bg: #0f0f0f;
+    font-family: 'Courier New', monospace;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+    transition: background 0.3s, color 0.3s;
+    min-height: 100vh;
+  }
+
+  .root.light {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #eceae4;
+    --border: rgba(0,0,0,0.08);
+    --border2: rgba(0,0,0,0.18);
+    --text: #111111;
+    --text2: #666666;
+    --text3: #aaaaaa;
+    --pill-bg: #ffffff;
+    --sub-bg: #eceae4;
+  }
+
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; flex-wrap: wrap; gap: 10px;
+  }
+  .title { font-size: 12px; font-weight: normal; color: var(--text3); letter-spacing: 3px; text-transform: uppercase; }
+
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .tz-row { display: flex; gap: 5px; }
+  .tz-btn {
+    padding: 4px 13px; border-radius: 20px; font-size: 11px; font-weight: bold;
+    letter-spacing: 1px; border: 1px solid var(--border2);
+    background: var(--surface); color: var(--text2);
+    cursor: pointer; transition: all 0.2s; font-family: 'Courier New', monospace;
+  }
+  .tz-btn:hover { color: var(--text); }
+  .tz-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .theme-toggle {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11px; color: var(--text2); letter-spacing: 1px; cursor: pointer;
+    border: 1px solid var(--border2); border-radius: 20px;
+    padding: 4px 12px; background: var(--surface);
+    transition: all 0.2s; user-select: none;
+  }
+  .theme-toggle:hover { color: var(--text); }
+  .toggle-track {
+    width: 28px; height: 15px; border-radius: 8px;
+    background: var(--border2); position: relative; transition: background 0.3s;
+    flex-shrink: 0;
+  }
+  .root.light .toggle-track { background: #111; }
+  .toggle-thumb {
+    position: absolute; top: 2px; left: 2px;
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--text2); transition: transform 0.25s, background 0.25s;
+  }
+  .root.light .toggle-thumb { transform: translateX(13px); background: #f5f4f0; }
+
+  .top { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 22px; }
+
+  .clock-section { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+  .clock-face {
+    width: 210px; height: 210px; border-radius: 50%;
+    border: 4px solid var(--border2); position: relative;
+    background: var(--surface); transition: border-color 0.5s, background 0.3s;
+  }
+  .clock-center {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--text); z-index: 10; transition: background 0.3s;
+  }
+  .hand { position: absolute; bottom: 50%; left: 50%; transform-origin: bottom center; border-radius: 3px 3px 0 0; }
+  .hand-hour   { width: 5px; height: 52px; margin-left: -2.5px; background: var(--text); }
+  .hand-minute { width: 3px; height: 70px; margin-left: -1.5px; background: var(--text2); }
+  .hand-second { width: 2px; height: 78px; margin-left: -1px; background: #e24b4a; }
+
+  .tick { position: absolute; width: 2px; height: 7px; background: var(--border2); border-radius: 1px; top: 8px; left: calc(50% - 1px); transform-origin: 1px 97px; }
+  .tick.major { height: 11px; width: 3px; left: calc(50% - 1.5px); background: var(--text3); }
+
+  .hour-num {
+    position: absolute; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: bold; color: var(--text3);
+    transform: translate(-50%,-50%); transition: color 0.3s;
+  }
+
+  .digital { font-size: 20px; font-weight: bold; letter-spacing: 2px; color: var(--text); transition: color 0.3s; }
+  .tz-label { font-size: 10px; color: var(--text3); letter-spacing: 2px; transition: color 0.3s; }
+
+  .right-panel { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 6px; }
+
+  .session-card {
+    padding: 9px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface);
+    display: flex; align-items: flex-start; gap: 10px;
+    transition: border-color 0.3s, background 0.3s;
+  }
+  .session-card.active { border-color: var(--border2); background: var(--surface2); }
+  .session-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .session-info { flex: 1; }
+  .session-name { font-size: 11px; font-weight: bold; color: var(--text); letter-spacing: 0.5px; transition: color 0.3s; }
+  .session-time { font-size: 10px; color: var(--text3); margin-top: 1px; transition: color 0.3s; }
+  .sub-times { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+  .sub-tag {
+    font-size: 9px; padding: 2px 6px; border-radius: 4px;
+    background: var(--sub-bg); border: 1px solid var(--border);
+    color: var(--text3); transition: background 0.3s, color 0.3s, border-color 0.3s;
+  }
+  .session-pct { font-size: 11px; font-weight: bold; color: var(--text2); min-width: 30px; text-align: right; padding-top: 2px; }
+
+  .status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .status-pill {
+    padding: 5px 14px; border-radius: 20px;
+    font-size: 11px; font-weight: bold; letter-spacing: 1px;
+    background: var(--pill-bg); color: var(--text2);
+    border: 1px solid var(--border); transition: color 0.4s, border-color 0.4s, background 0.3s;
+  }
+  .next-up { font-size: 11px; color: var(--text3); letter-spacing: 0.5px; transition: color 0.3s; }
+
+  .bars-section { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: flex; flex-direction: column; gap: 4px; }
+  .bar-label { font-size: 10px; color: var(--text3); display: flex; justify-content: space-between; letter-spacing: 0.5px; transition: color 0.3s; }
+  .bar-track { height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); transition: background 0.3s; }
+  .bar-fill  { height: 100%; border-radius: 3px; transition: width 1s linear; }
+
+  .voice-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text3); letter-spacing: 1px; margin-top: 20px; transition: color 0.3s; }
+  input[type=checkbox] { accent-color: var(--text2); }
+</style>
+</head>
+<body>
+
+<div class="root" id="root">
+
+  <div class="topbar">
+    <div class="title">Trading Clock</div>
+    <div class="controls">
+      <div class="tz-row">
+        <button class="tz-btn active" onclick="setTZ('EST')">EST</button>
+        <button class="tz-btn" onclick="setTZ('CST')">CST</button>
+        <button class="tz-btn" onclick="setTZ('MST')">MST</button>
+        <button class="tz-btn" onclick="setTZ('PST')">PST</button>
+      </div>
+      <div class="theme-toggle" onclick="toggleTheme()">
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+        <span id="themeLabel">LIGHT</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="top">
+    <div class="clock-section">
+      <div class="clock-face" id="clockFace">
+        <div id="handH" class="hand hand-hour"></div>
+        <div id="handM" class="hand hand-minute"></div>
+        <div id="handS" class="hand hand-second"></div>
+        <div class="clock-center"></div>
+      </div>
+      <div class="digital" id="digitalTime">--:--:--</div>
+      <div class="tz-label" id="tzLabel">NEW YORK (EST)</div>
+    </div>
+    <div class="right-panel" id="sessionCards"></div>
+  </div>
+
+  <div class="status-row">
+    <div class="status-pill" id="activePill">NO ACTIVE SESSION</div>
+    <div class="next-up" id="nextUp"></div>
+  </div>
+
+  <div class="bars-section" id="barsSection"></div>
+
+  <div class="voice-row">
+    <input type="checkbox" id="voiceChk" checked>
+    <label for="voiceChk">VOICE ALERTS</label>
+  </div>
+
+</div>
+
+<script>
+const TZ_CONFIG = {
+  EST: { zone: 'America/New_York',    label: 'NEW YORK (EST)',    offset: 0   },
+  CST: { zone: 'America/Chicago',     label: 'CHICAGO (CST)',     offset: -60  },
+  MST: { zone: 'America/Denver',      label: 'DENVER (MST)',      offset: -120 },
+  PST: { zone: 'America/Los_Angeles', label: 'LOS ANGELES (PST)', offset: -180 }
+};
+
+let currentTZ = 'EST';
+let isLight = false;
+
+const BASE_SESSIONS = [
+  { name: "Amateur Trading",        color: "#378add", start: 570, end: 600,
+    subs: [{ label: "9:30" }, { label: "9:45" }, { label: "10:00" }] },
+  { name: "Trend Time",             color: "#1d9e75", start: 600, end: 630,
+    subs: [{ label: "10:00" }, { label: "10:15" }, { label: "10:30" }] },
+  { name: "Trending Continuation",  color: "#639922", start: 630, end: 660,
+    subs: [{ label: "10:30" }, { label: "10:45" }, { label: "11:00" }] },
+  { name: "Heading to Lunch",       color: "#ef9f27", start: 660, end: 690,
+    subs: [{ label: "11:00" }, { label: "11:15" }, { label: "11:30" }] },
+  { name: "Lunch Breakout",         color: "#d4537e", start: 690, end: 810,
+    subs: [{ label: "11:30" }, { label: "12:00" }, { label: "12:30" }, { label: "1:00" }, { label: "1:30" }] },
+  { name: "Shakeout",               color: "#7f77dd", start: 810, end: 930,
+    subs: [{ label: "1:30" }, { label: "2:00" }, { label: "2:30" }, { label: "3:00" }] },
+  { name: "Closing",                color: "#e24b4a", start: 930, end: 950,
+    subs: [{ label: "3:00" }, { label: "3:20" }, { label: "3:30" }] },
+  { name: "Imbalance",              color: "#d85a30", start: 950, end: 960,
+    subs: [{ label: "3:30" }, { label: "3:45" }, { label: "4:00 Close" }] }
+];
+
+function getSessions() {
+  const off = TZ_CONFIG[currentTZ].offset;
+  return BASE_SESSIONS.map(s => ({ ...s, start: s.start + off, end: s.end + off }));
+}
+
+function fmtMins(m) {
+  let h = Math.floor(m / 60), mn = m % 60;
+  if (h < 0) h += 24;
+  let ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${String(mn).padStart(2,'0')} ${ampm}`;
+}
+
+function shiftLabel(label, offsetHours) {
+  const match = label.match(/^(\d+):(\d+)(.*)/);
+  if (!match) return label;
+  let h = parseInt(match[1]), mn = parseInt(match[2]), rest = match[3].trim();
+  let total = h * 60 + mn + offsetHours * 60;
+  if (total < 0) total += 24 * 60;
+  let nh = Math.floor(total / 60) % 24, nm = total % 60;
+  let ampm = nh >= 12 ? 'PM' : 'AM';
+  nh = nh % 12 || 12;
+  return `${nh}:${String(nm).padStart(2,'0')}${rest ? ' ' + rest : ''}`;
+}
+
+function fmtCountdown(mins) {
+  if (mins < 1) return `${Math.round(mins * 60)}s`;
+  return `${Math.round(mins)}m`;
+}
+
+function toggleTheme() {
+  isLight = !isLight;
+  document.getElementById('root').classList.toggle('light', isLight);
+  document.getElementById('themeLabel').textContent = isLight ? 'DARK' : 'LIGHT';
+}
+
+let lastIdx = -1;
+
+function speak(text) {
+  if (!document.getElementById('voiceChk').checked) return;
+  const u = new SpeechSynthesisUtterance(text);
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+function setTZ(tz) {
+  currentTZ = tz;
+  document.querySelectorAll('.tz-btn').forEach(b => b.classList.toggle('active', b.textContent === tz));
+  document.getElementById('tzLabel').textContent = TZ_CONFIG[tz].label;
+  lastIdx = -1;
+  buildCards();
+  buildBars();
+}
+
+function buildCards() {
+  const c = document.getElementById('sessionCards');
+  c.innerHTML = '';
+  const offsetHours = TZ_CONFIG[currentTZ].offset / 60;
+  getSessions().forEach((s, i) => {
+    const base = BASE_SESSIONS[i];
+    const div = document.createElement('div');
+    div.className = 'session-card';
+    div.id = `card-${i}`;
+    const subHTML = base.subs.map(sub =>
+      `<span class="sub-tag">${shiftLabel(sub.label, offsetHours)} ${currentTZ}</span>`
+    ).join('');
+    div.innerHTML = `
+      <div class="session-dot" style="background:${s.color}"></div>
+      <div class="session-info">
+        <div class="session-name">${s.name.toUpperCase()}</div>
+        <div class="session-time">${fmtMins(s.start)} – ${fmtMins(s.end)}</div>
+        <div class="sub-times">${subHTML}</div>
+      </div>
+      <div class="session-pct" id="pct-${i}"></div>
+    `;
+    c.appendChild(div);
+  });
+}
+
+function buildBars() {
+  const c = document.getElementById('barsSection');
+  c.innerHTML = '';
+  getSessions().forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `
+      <div class="bar-label">
+        <span>${s.name.toUpperCase()}</span>
+        <span>${fmtMins(s.start)} – ${fmtMins(s.end)}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" id="barfill-${i}" style="width:0%;background:${s.color}40;"></div>
+      </div>
+    `;
+    c.appendChild(row);
+  });
+}
+
+function addTicksAndNumbers() {
+  const face = document.getElementById('clockFace');
+  const r = 105, numR = 82;
+  for (let i = 0; i < 60; i++) {
+    const t = document.createElement('div');
+    t.className = 'tick' + (i % 5 === 0 ? ' major' : '');
+    t.style.transform = `rotate(${i * 6}deg)`;
+    face.appendChild(t);
+  }
+  for (let i = 1; i <= 12; i++) {
+    const angle = (i * 30 - 90) * Math.PI / 180;
+    const x = r + numR * Math.cos(angle);
+    const y = r + numR * Math.sin(angle);
+    const num = document.createElement('div');
+    num.className = 'hour-num';
+    num.textContent = i;
+    num.style.left = x + 'px';
+    num.style.top = y + 'px';
+    face.appendChild(num);
+  }
+}
+
+function update() {
+  const now = new Date();
+  const tzNow = new Date(now.toLocaleString('en-US', { timeZone: TZ_CONFIG[currentTZ].zone }));
+  const h = tzNow.getHours(), mn = tzNow.getMinutes(), s = tzNow.getSeconds();
+  const totalMins = h * 60 + mn + s / 60;
+
+  document.getElementById('digitalTime').textContent = tzNow.toLocaleTimeString('en-US', { hour12: true });
+  document.getElementById('handH').style.transform = `rotate(${(h % 12) * 30 + mn * 0.5 + s * (0.5 / 60)}deg)`;
+  document.getElementById('handM').style.transform = `rotate(${mn * 6 + s * 0.1}deg)`;
+  document.getElementById('handS').style.transform = `rotate(${s * 6}deg)`;
+
+  const sessions = getSessions();
+  let activeIdx = sessions.findIndex(sess => totalMins >= sess.start && totalMins < sess.end);
+
+  document.getElementById('clockFace').style.borderColor =
+    activeIdx >= 0 ? sessions[activeIdx].color : 'var(--border2)';
+
+  sessions.forEach((sess, i) => {
+    const card = document.getElementById(`card-${i}`);
+    const pct = document.getElementById(`pct-${i}`);
+    const fill = document.getElementById(`barfill-${i}`);
+    if (!card) return;
+    card.classList.toggle('active', i === activeIdx);
+    if (totalMins >= sess.start && totalMins < sess.end) {
+      const p = Math.min(100, ((totalMins - sess.start) / (sess.end - sess.start)) * 100);
+      fill.style.width = p.toFixed(1) + '%';
+      fill.style.background = sess.color;
+      pct.textContent = p.toFixed(0) + '%';
+    } else if (totalMins >= sess.end) {
+      fill.style.width = '100%';
+      fill.style.background = sess.color + '55';
+      pct.textContent = '✓';
+    } else {
+      fill.style.width = '0%';
+      fill.style.background = sess.color + '20';
+      pct.textContent = '';
+    }
+  });
+
+  const pill = document.getElementById('activePill');
+  const nextEl = document.getElementById('nextUp');
+  if (activeIdx >= 0) {
+    pill.textContent = sessions[activeIdx].name.toUpperCase();
+    pill.style.borderColor = sessions[activeIdx].color;
+    pill.style.color = sessions[activeIdx].color;
+    nextEl.textContent = `${fmtCountdown(sessions[activeIdx].end - totalMins)} REMAINING`;
+  } else {
+    pill.textContent = 'NO ACTIVE SESSION';
+    pill.style.borderColor = '';
+    pill.style.color = '';
+    const next = sessions.find(sess => totalMins < sess.start);
+    nextEl.textContent = next
+      ? `NEXT: ${next.name.toUpperCase()} IN ${fmtCountdown(next.start - totalMins)}`
+      : 'ALL SESSIONS COMPLETE';
+  }
+
+  if (activeIdx !== lastIdx && activeIdx >= 0) {
+    lastIdx = activeIdx;
+    speak(sessions[activeIdx].name);
+  } else if (activeIdx === -1) {
+    lastIdx = -1;
+  }
+}
+
+addTicksAndNumbers();
+buildCards();
+buildBars();
+update();
+setInterval(update, 1000);
+</script>
+</body>
+</html>
